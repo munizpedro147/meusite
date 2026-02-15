@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISTEMA VPN/IPTV 2026 - MASTER</title>
+    <style>
+        :root { 
+            --wpp: #25d366; --perigo: #d63031; --info: #0984e3; 
+            --aviso: #fdcb6e; --escuro: #2d3436; --fundo: #dfe6e9; 
+        }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--fundo); margin: 0; padding: 15px; }
+        .container { max-width: 1300px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .header { text-align: center; margin-bottom: 20px; }
+        
+        .form-group { display: flex; flex-wrap: wrap; gap: 10px; background: #f1f2f6; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        input, select, button { padding: 10px; border: 1px solid #ccc; border-radius: 5px; }
+        .btn-add { background: var(--wpp); color: white; border: none; cursor: pointer; font-weight: bold; flex-grow: 1; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th { background: var(--escuro); color: white; padding: 12px; text-align: left; }
+        td { padding: 10px; border-bottom: 1px solid #eee; font-size: 14px; }
+        
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; color: white; }
+        .bg-ok { background: var(--wpp); }
+        .bg-aviso { background: var(--aviso); color: #000; }
+        .bg-vencido { background: var(--perigo); }
+        .bg-off { background: #636e72; }
+
+        .btn { padding: 6px 12px; border: none; border-radius: 4px; color: white; cursor: pointer; font-size: 11px; font-weight: bold; text-decoration: none; display: inline-block; }
+        .btn-zap { background: var(--wpp); }
+        .btn-plus { background: var(--info); }
+        .btn-minus { background: #e17055; }
+        .btn-pau { background: #636e72; }
+        .btn-del { background: #000; }
+        
+        tr.inativo { opacity: 0.5; background: #f9f9f9; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>🚀 Gestão de Clientes -PVPN 🚀</h1>
+    </div>
+
+    <div class="form-group">
+        <input type="text" id="nome" placeholder="Nome do Cliente">
+        <input type="text" id="whatsapp" placeholder="WhatsApp (Ex: 11999999999)">
+        <input type="date" id="vencimento">
+        <select id="servico">
+            <option value="VPN">VPN</option>
+            <option value="IPTV">IPTV</option>
+            <option value="COMBO">IPTV+VPN</option>
+        </select>
+        <button class="btn-add" onclick="adicionarCliente()">CADASTRAR</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Cliente</th>
+                <th>WhatsApp</th>
+                <th>Serviço</th>
+                <th>Vencimento</th>
+                <th>Status</th>
+                <th>Ações de Controle</th>
+            </tr>
+        </thead>
+        <tbody id="listaClientes"></tbody>
+    </table>
+</div>
+
+<script>
+    let clientes = JSON.parse(localStorage.getItem('db_vendas_2026')) || [];
+
+    function adicionarCliente() {
+        const nome = document.getElementById('nome').value;
+        const zap = document.getElementById('whatsapp').value.replace(/\D/g,'');
+        const venc = document.getElementById('vencimento').value;
+        const serv = document.getElementById('servico').value;
+
+        if(!nome || !zap || !venc) return alert("Preencha Nome, Zap e Data!");
+
+        clientes.push({ id: Date.now(), nome, zap, venc, serv, ativo: true });
+        salvar();
+        document.getElementById('nome').value = '';
+        document.getElementById('whatsapp').value = '';
+    }
+
+    function ajustarData(id, dias) {
+        clientes = clientes.map(c => {
+            if(c.id === id) {
+                let d = new Date(c.venc + "T00:00:00");
+                d.setDate(d.getDate() + dias);
+                c.venc = d.toISOString().split('T')[0];
+            }
+            return c;
+        });
+        salvar();
+    }
+
+    function toggleStatus(id) {
+        clientes = clientes.map(c => {
+            if(c.id === id) c.ativo = !c.ativo;
+            return c;
+        });
+        salvar();
+    }
+
+    function deletar(id) {
+        if(confirm("Excluir cliente?")) {
+            clientes = clientes.filter(c => c.id !== id);
+            salvar();
+        }
+    }
+
+    function salvar() {
+        localStorage.setItem('db_vendas_2026', JSON.stringify(clientes));
+        renderizar();
+    }
+
+    function abrirZap(numero, mensagem) {
+        const url = `wa.me{numero}?text=${encodeURIComponent(mensagem)}`;
+        window.open(url, '_blank').focus();
+    }
+
+    function renderizar() {
+        const corpo = document.getElementById('listaClientes');
+        corpo.innerHTML = '';
+        const hoje = new Date();
+        hoje.setHours(0,0,0,0);
+
+        clientes.sort((a,b) => new Date(a.venc) - new Date(b.venc)).forEach(c => {
+            const dataVenc = new Date(c.venc + "T00:00:00");
+            const diffTime = dataVenc - hoje;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            let statusBadge = "";
+            let trClass = c.ativo ? "" : "inativo";
+
+            if (!c.ativo) {
+                statusBadge = `<span class="badge bg-off">INATIVO</span>`;
+            } else if (diffDays < 0) {
+                statusBadge = `<span class="badge bg-vencido">VENCIDO</span>`;
+            } else if (diffDays <= 5) {
+                statusBadge = `<span class="badge bg-aviso">AVISAR (${diffDays}d)</span>`;
+            } else {
+                statusBadge = `<span class="badge bg-ok">ATIVO (${diffDays}d)</span>`;
+            }
+
+            const dataBR = c.venc.split('-').reverse().join('/');
+            const msgFinal = `Olá ${c.nome}! Seu acesso ${c.serv} vence dia ${dataBR}. Deseja renovar para continuar assistindo?`;
+
+            corpo.innerHTML += `
+                <tr class="${trClass}">
+                    <td><strong>${c.nome}</strong></td>
+                    <td><a href="tel:${c.zap}" style="color:inherit">${c.zap}</a></td>
+                    <td>${c.serv}</td>
+                    <td>${dataBR}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        <button onclick="abrirZap('${c.zap}', '${msgFinal}')" class="btn btn-zap">Avisar</button>
+                        <button onclick="ajustarData(${c.id}, 30)" class="btn btn-plus">+30d</button>
+                        <button onclick="ajustarData(${c.id}, -30)" class="btn btn-minus">-30d</button>
+                        <button onclick="toggleStatus(${c.id})" class="btn btn-pau">${c.ativo ? 'inativar' : 'Ativar'}</button>
+                        <button onclick="deletar(${c.id})" class="btn btn-del">X</button>
+                    </td>
+                </tr>
+            `;
+        });
+    }
+    renderizar();
+</script>
+
+</body>
+</html>
